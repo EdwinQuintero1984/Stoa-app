@@ -3,6 +3,20 @@ const IMAGEN_GUIA_STOA = 'stoa-guia.png';
 
 const PILARES = ['Sabiduría', 'Coraje', 'Justicia', 'Templanza'];
 
+const ARCHIVOS_ESCUDOS = {
+    'Sabiduría': 'escudos/sabiduria.png',
+    'Coraje': 'escudos/coraje.png',
+    'Justicia': 'escudos/justicia.png',
+    'Templanza': 'escudos/templanza.png'
+};
+
+const NOMBRES_DESCARGA_ESCUDOS = {
+    'Sabiduría': 'escudo-sabiduria.png',
+    'Coraje': 'escudo-coraje.png',
+    'Justicia': 'escudo-justicia.png',
+    'Templanza': 'escudo-templanza.png'
+};
+
 const RANGOS_NIVEL = [
     'Ciudadano de Atenas',
     'Discípulo del Pórtico',
@@ -785,6 +799,84 @@ function mostrarCelebracion(mensaje) {
     }, 1200);
 }
 
+/* 10 divisiones alrededor de cada escudo + imagen final del pilar + descarga al completar Lv 10 */
+function obtenerPartesIluminadas(datosPilar) {
+    const nivel = Math.max(1, Math.min(10, Number(datosPilar.nivel) || 1));
+    return nivel;
+}
+
+function renderizarDiezDivisiones(partesIluminadas, cx, cy, r) {
+    const total = 10;
+    const gapDeg = 7;
+    const segDeg = 360 / total;
+    const toRad = (deg) => ((deg - 90) * Math.PI) / 180;
+
+    return Array.from({ length: total }, (_, i) => {
+        const start = i * segDeg + gapDeg / 2;
+        const end = (i + 1) * segDeg - gapDeg / 2;
+        const x1 = cx + r * Math.cos(toRad(start));
+        const y1 = cy + r * Math.sin(toRad(start));
+        const x2 = cx + r * Math.cos(toRad(end));
+        const y2 = cy + r * Math.sin(toRad(end));
+        const largeArc = end - start > 180 ? 1 : 0;
+        const iluminada = i < partesIluminadas;
+
+        const stroke = iluminada ? '#ffd147' : '#1b2230';
+        const opacity = iluminada ? '1' : '0.45';
+        const filter = iluminada ? 'drop-shadow(0 0 5px rgba(255, 209, 71, 0.7))' : 'none';
+
+        return `<path d="M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke="${stroke}" stroke-opacity="${opacity}" stroke-width="5.5" stroke-linecap="round" style="filter:${filter};"/>`;
+    }).join('');
+}
+
+function descargarEscudoPilar(event, pilar) {
+    if (event) event.stopPropagation();
+    const ruta = ARCHIVOS_ESCUDOS[pilar];
+    const nombreArchivo = NOMBRES_DESCARGA_ESCUDOS[pilar] || 'escudo-stoa.png';
+    if (!ruta) return;
+
+    const link = document.createElement('a');
+    link.href = ruta;
+    link.download = nombreArchivo;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+}
+
+function renderizarEscudoPilar(pilar, datosPilar, permitirDescarga = true) {
+    const partes = obtenerPartesIluminadas(datosPilar);
+    const desbloqueadoCompleto = partes >= 10;
+    const imgSrc = ARCHIVOS_ESCUDOS[pilar] || '';
+    const brilloImagen = desbloqueadoCompleto
+        ? 'opacity:1; filter:drop-shadow(0 0 14px rgba(255, 226, 112, 0.75));'
+        : `opacity:${(0.32 + partes * 0.068).toFixed(2)}; filter:brightness(${(0.55 + partes * 0.045).toFixed(2)}) saturate(${(0.45 + partes * 0.055).toFixed(2)});`;
+
+    return `
+        <div style="display:flex; flex-direction:column; align-items:center; margin: 10px 0;" onclick="${permitirDescarga && desbloqueadoCompleto ? 'event.stopPropagation()' : ''}">
+            <div style="position:relative; width:136px; height:136px; display:flex; align-items:center; justify-content:center;">
+                <svg viewBox="0 0 136 136" width="136" height="136" xmlns="http://www.w3.org/2000/svg" aria-label="${partes} de 10 partes iluminadas en ${pilar}" style="position:absolute; inset:0; width:100%; height:100%; pointer-events:none;">
+                    <circle cx="68" cy="68" r="52" fill="#0d1118" stroke="rgba(212,155,26,0.2)" stroke-width="1.5"/>
+                    ${renderizarDiezDivisiones(partes, 68, 68, 59)}
+                </svg>
+                <div style="position:relative; z-index:2; width:84px; height:84px; display:flex; align-items:center; justify-content:center; border-radius:50%; overflow:hidden;">
+                    <img src="${imgSrc}" alt="Escudo de ${pilar}" style="width:100%; height:100%; object-fit:contain; transition:all 0.3s ease; ${brilloImagen}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                    <div style="display:none; width:100%; height:100%; align-items:center; justify-content:center; font-family:'Montserrat',sans-serif; font-size:0.65rem; color:#94a3b8; text-align:center; padding:4px;">
+                        ${imgSrc}
+                    </div>
+                </div>
+            </div>
+            <span style="font-family:'Montserrat',sans-serif; font-size:0.74rem; font-weight:800; color:#ffe47a; letter-spacing:0.05em; margin-top:4px;">
+                ${partes} / 10 PARTES DESBLOQUEADAS
+            </span>
+            ${permitirDescarga && desbloqueadoCompleto ? `
+                <button type="button" class="btn-small" style="margin-left:0; margin-top:8px; padding:6px 12px; font-size:0.7rem;" onclick="descargarEscudoPilar(event, '${pilar}')">
+                    ⬇ Descargar ${NOMBRES_DESCARGA_ESCUDOS[pilar]}
+                </button>
+            ` : ''}
+        </div>
+    `;
+}
+
 function actualizarPerfilCabecera() {
     const nivelGlobal = calcularNivelGlobal();
     const rango = RANGOS_NIVEL[Math.min(RANGOS_NIVEL.length - 1, nivelGlobal - 1)];
@@ -1033,11 +1125,14 @@ function renderizarDetallePilar(pilar) {
         </div>
 
         <div class="portico-card" style="max-width: 100%; margin-bottom: 24px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
-                <h2 class="gold-gradient-text" style="margin:0; font-size:1.6rem;">${pilar} — Nivel ${datos.nivel} / 10</h2>
-                <span style="color:#ffd147; font-family:'Montserrat',sans-serif; font-weight:800; font-size:0.9rem;">
-                    XP: ${datos.xp} / ${datos.xpNecesario} (${progresoPct}%)
-                </span>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; margin-bottom:14px;">
+                <div>
+                    <h2 class="gold-gradient-text" style="margin:0; font-size:1.6rem;">${pilar} — Nivel ${datos.nivel} / 10</h2>
+                    <span style="color:#ffd147; font-family:'Montserrat',sans-serif; font-weight:800; font-size:0.88rem; display:inline-block; margin-top:4px;">
+                        XP del nivel: ${datos.xp} / ${datos.xpNecesario} (${progresoPct}%)
+                    </span>
+                </div>
+                ${renderizarEscudoPilar(pilar, datos, true)}
             </div>
             <p style="color:var(--text-muted); font-size:1.1rem; margin-top:0; line-height:1.45;">
                 ${FUNDAMENTO_PILARES[pilar]}
@@ -1094,8 +1189,9 @@ function renderizarPilares() {
             <div class="pillar-card" onclick="abrirPilar('${pilar}')">
                 <div>
                     <h3>${pilar}</h3>
+                    ${renderizarEscudoPilar(pilar, datos, true)}
                     <p style="margin: 6px 0;">Nivel: ${datos.nivel} / 10</p>
-                    <p style="margin: 6px 0; color: var(--text-muted);">Progreso: ${pct}%</p>
+                    <p style="margin: 6px 0; color: var(--text-muted);">Progreso XP: ${pct}%</p>
                     <p style="margin: 10px 0 0 0; font-size: 0.98rem; color: #cbd5e1; line-height: 1.3;">
                         <em>Reto actual:</em> ${tareaActual.titulo}
                     </p>
