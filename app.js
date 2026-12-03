@@ -11,10 +11,10 @@ const ARCHIVOS_ESCUDOS = {
 };
 
 const NOMBRES_DESCARGA_ESCUDOS = {
-    'Sabiduría': 'escudo-sabiduria.png',
-    'Coraje': 'escudo-coraje.png',
-    'Justicia': 'escudo-justicia.png',
-    'Templanza': 'escudo-templanza.png'
+    'Sabiduría': 'escudo-sabiduria',
+    'Coraje': 'escudo-coraje',
+    'Justicia': 'escudo-justicia',
+    'Templanza': 'escudo-templanza'
 };
 
 const RANGOS_NIVEL = [
@@ -799,10 +799,24 @@ function mostrarCelebracion(mensaje) {
     }, 1200);
 }
 
-/* 10 divisiones alrededor de cada escudo + imagen final del pilar + descarga al completar Lv 10 */
+/* 10 divisiones alrededor de cada escudo + iluminación de cada porción desbloqueada + descarga con nombre de usuario */
 function obtenerPartesIluminadas(datosPilar) {
-    const nivel = Math.max(1, Math.min(10, Number(datosPilar.nivel) || 1));
-    return nivel;
+    return Math.max(1, Math.min(10, Number(datosPilar.nivel) || 1));
+}
+
+function calcularPuntoSector(cx, cy, r, deg) {
+    const rad = ((deg - 90) * Math.PI) / 180;
+    return {
+        x: cx + r * Math.cos(rad),
+        y: cy + r * Math.sin(rad)
+    };
+}
+
+function crearRutaSector(cx, cy, r, startDeg, endDeg) {
+    const p1 = calcularPuntoSector(cx, cy, r, startDeg);
+    const p2 = calcularPuntoSector(cx, cy, r, endDeg);
+    const largeArc = endDeg - startDeg > 180 ? 1 : 0;
+    return `M ${cx} ${cy} L ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} A ${r} ${r} 0 ${largeArc} 1 ${p2.x.toFixed(1)} ${p2.y.toFixed(1)} Z`;
 }
 
 function renderizarDiezDivisiones(partesIluminadas, cx, cy, r) {
@@ -823,33 +837,123 @@ function renderizarDiezDivisiones(partesIluminadas, cx, cy, r) {
 
         const stroke = iluminada ? '#ffd147' : '#1b2230';
         const opacity = iluminada ? '1' : '0.45';
-        const filter = iluminada ? 'drop-shadow(0 0 5px rgba(255, 209, 71, 0.7))' : 'none';
+        const filter = iluminada ? 'drop-shadow(0 0 6px rgba(255, 209, 71, 0.85))' : 'none';
 
         return `<path d="M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke="${stroke}" stroke-opacity="${opacity}" stroke-width="5.5" stroke-linecap="round" style="filter:${filter};"/>`;
     }).join('');
 }
 
+function renderizarPorcionesIluminadasEscudo(pilar, partesIluminadas, imgSrc) {
+    const total = 10;
+    const segDeg = 360 / total;
+    const uid = `${pilar.replace(/[^a-zA-Z0-9]/g, '')}-${partesIluminadas}`;
+
+    const sectores = Array.from({ length: partesIluminadas }, (_, i) => {
+        const startDeg = i * segDeg;
+        const endDeg = (i + 1) * segDeg;
+        return `<path d="${crearRutaSector(42, 42, 46, startDeg, endDeg)}" fill="#ffffff"/>`;
+    }).join('');
+
+    return `
+        <svg viewBox="0 0 84 84" width="84" height="84" xmlns="http://www.w3.org/2000/svg" style="position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:2;">
+            <defs>
+                <clipPath id="clip-escudo-${uid}">
+                    ${sectores}
+                </clipPath>
+            </defs>
+            <image href="${imgSrc}" x="0" y="0" width="84" height="84" preserveAspectRatio="xMidYMid meet" clip-path="url(#clip-escudo-${uid})" style="filter: drop-shadow(0 0 6px rgba(255, 226, 112, 0.95)) brightness(1.18) saturate(1.15);"/>
+            <g clip-path="url(#clip-escudo-${uid})" opacity="0.28">
+                ${Array.from({ length: partesIluminadas }, (_, i) => {
+                    const startDeg = i * segDeg;
+                    const endDeg = (i + 1) * segDeg;
+                    return `<path d="${crearRutaSector(42, 42, 46, startDeg, endDeg)}" fill="#ffd147"/>`;
+                }).join('')}
+            </g>
+        </svg>
+    `;
+}
+
 function descargarEscudoPilar(event, pilar) {
     if (event) event.stopPropagation();
     const ruta = ARCHIVOS_ESCUDOS[pilar];
-    const nombreArchivo = NOMBRES_DESCARGA_ESCUDOS[pilar] || 'escudo-stoa.png';
+    const baseNombre = NOMBRES_DESCARGA_ESCUDOS[pilar] || 'escudo-stoa';
+    const nombreUsuario = (state.usuario || 'Filósofo').trim();
+    const slugUsuario = nombreUsuario
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || 'filosofo';
+
     if (!ruta) return;
 
-    const link = document.createElement('a');
-    link.href = ruta;
-    link.download = nombreArchivo;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = function () {
+        const size = 600;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+
+        const grad = ctx.createRadialGradient(size / 2, size / 2, 40, size / 2, size / 2, size / 2);
+        grad.addColorStop(0, '#1c2230');
+        grad.addColorStop(1, '#0b0e14');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, size, size);
+
+        ctx.strokeStyle = 'rgba(255, 209, 71, 0.55)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(size / 2, size / 2, size / 2 - 14, 0, Math.PI * 2);
+        ctx.stroke();
+
+        const imgBox = 340;
+        const imgX = (size - imgBox) / 2;
+        const imgY = 95;
+        const scale = Math.min(imgBox / (img.width || imgBox), imgBox / (img.height || imgBox));
+        const drawW = (img.width || imgBox) * scale;
+        const drawH = (img.height || imgBox) * scale;
+        const drawX = imgX + (imgBox - drawW) / 2;
+        const drawY = imgY + (imgBox - drawH) / 2;
+
+        ctx.shadowColor = 'rgba(255, 214, 90, 0.55)';
+        ctx.shadowBlur = 20;
+        ctx.drawImage(img, drawX, drawY, drawW, drawH);
+        ctx.shadowBlur = 0;
+
+        ctx.fillStyle = '#ffd147';
+        ctx.font = '800 22px Montserrat, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`PILAR DE ${pilar.toUpperCase()} • LV 10`, size / 2, 475);
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '700 30px Montserrat, sans-serif';
+        ctx.fillText(nombreUsuario.toUpperCase(), size / 2, 518);
+
+        const link = document.createElement('a');
+        link.href = canvas.toDataURL('image/png');
+        link.download = `${baseNombre}-${slugUsuario}.png`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+    };
+    img.onerror = function () {
+        const link = document.createElement('a');
+        link.href = ruta;
+        link.download = `${baseNombre}-${slugUsuario}.png`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+    };
+    img.src = ruta;
 }
 
 function renderizarEscudoPilar(pilar, datosPilar, permitirDescarga = true) {
     const partes = obtenerPartesIluminadas(datosPilar);
     const desbloqueadoCompleto = partes >= 10;
     const imgSrc = ARCHIVOS_ESCUDOS[pilar] || '';
-    const brilloImagen = desbloqueadoCompleto
-        ? 'opacity:1; filter:drop-shadow(0 0 14px rgba(255, 226, 112, 0.75));'
-        : `opacity:${(0.32 + partes * 0.068).toFixed(2)}; filter:brightness(${(0.55 + partes * 0.045).toFixed(2)}) saturate(${(0.45 + partes * 0.055).toFixed(2)});`;
+    const nombreUsuario = (state.usuario || 'Filósofo').trim();
 
     return `
         <div style="display:flex; flex-direction:column; align-items:center; margin: 10px 0;" onclick="${permitirDescarga && desbloqueadoCompleto ? 'event.stopPropagation()' : ''}">
@@ -859,18 +963,19 @@ function renderizarEscudoPilar(pilar, datosPilar, permitirDescarga = true) {
                     ${renderizarDiezDivisiones(partes, 68, 68, 59)}
                 </svg>
                 <div style="position:relative; z-index:2; width:84px; height:84px; display:flex; align-items:center; justify-content:center; border-radius:50%; overflow:hidden;">
-                    <img src="${imgSrc}" alt="Escudo de ${pilar}" style="width:100%; height:100%; object-fit:contain; transition:all 0.3s ease; ${brilloImagen}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-                    <div style="display:none; width:100%; height:100%; align-items:center; justify-content:center; font-family:'Montserrat',sans-serif; font-size:0.65rem; color:#94a3b8; text-align:center; padding:4px;">
+                    <img src="${imgSrc}" alt="Escudo de ${pilar}" style="position:relative; z-index:1; width:100%; height:100%; object-fit:contain; opacity:0.22; filter:grayscale(85%) brightness(0.55); transition:all 0.3s ease;" onerror="this.style.display='none'; this.nextElementSibling.nextElementSibling.style.display='flex';">
+                    ${renderizarPorcionesIluminadasEscudo(pilar, partes, imgSrc)}
+                    <div style="display:none; position:relative; z-index:3; width:100%; height:100%; align-items:center; justify-content:center; font-family:'Montserrat',sans-serif; font-size:0.65rem; color:#94a3b8; text-align:center; padding:4px;">
                         ${imgSrc}
                     </div>
                 </div>
             </div>
             <span style="font-family:'Montserrat',sans-serif; font-size:0.74rem; font-weight:800; color:#ffe47a; letter-spacing:0.05em; margin-top:4px;">
-                ${partes} / 10 PARTES DESBLOQUEADAS
+                ${partes} / 10 PARTES ILUMINADAS
             </span>
             ${permitirDescarga && desbloqueadoCompleto ? `
                 <button type="button" class="btn-small" style="margin-left:0; margin-top:8px; padding:6px 12px; font-size:0.7rem;" onclick="descargarEscudoPilar(event, '${pilar}')">
-                    ⬇ Descargar ${NOMBRES_DESCARGA_ESCUDOS[pilar]}
+                    ⬇ Descargar para ${nombreUsuario}
                 </button>
             ` : ''}
         </div>
@@ -904,6 +1009,7 @@ function cambiarUsuario() {
         state.usuario = nuevo.trim().slice(0, 28);
         guardarEstado();
         actualizarPerfilCabecera();
+        renderizarApp();
     }
 }
 
