@@ -48,68 +48,15 @@ const RANGOS_NIVEL = [
     'Sabio Estoico'
 ];
 
-const FRASES_PODEROSAS = [
-    {
-        cita: 'No es lo que nos ocurre lo que nos perturba, sino lo que decimos acerca de lo que nos ocurre.',
-        autor: 'Epicteto',
-        clave: 'El golpe no viene del evento, sino de la historia que le sumas.'
-    },
-    {
-        cita: 'Tienes poder sobre tu mente, no sobre los acontecimientos externos. Comprende esto y encontrarás fortaleza.',
-        autor: 'Marco Aurelio',
-        clave: 'Suelta lo que no gobiernas y concentra toda tu fuerza en tu respuesta.'
-    },
-    {
-        cita: 'Sufrimos más a menudo en la imaginación que en la realidad.',
-        autor: 'Séneca',
-        clave: 'No adelantes batallas que aún no han ocurrido; responde a lo real.'
-    },
-    {
-        cita: 'El obstáculo en el camino se convierte en el camino. Nunca olvides que dentro de cada obstáculo hay una oportunidad para mejorar nuestra condición.',
-        autor: 'Marco Aurelio',
-        clave: 'Usa la fricción de hoy para afilar tu criterio y tu carácter.'
-    },
-    {
-        cita: 'Nadie es más esclavo que quien se considera libre sin serlo, ni más prisionero que quien es esclavo de sus propios impulsos.',
-        autor: 'Epicteto',
-        clave: 'La verdadera libertad empieza cuando mandas sobre tus reacciones.'
-    },
-    {
-        cita: 'No es porque las cosas sean difíciles que no nos atrevemos; es porque no nos atrevemos que son difíciles.',
-        autor: 'Séneca',
-        clave: 'Da el primer paso aunque haya incomodidad; la acción reduce el miedo.'
-    },
-    {
-        cita: 'Cuando te despiertes por la mañana, di: hoy me encontraré con personas indiscretas, ingratas, soberbias, engañosas o envidiosas. Nada de eso puede dañarme si conservo mi razón.',
-        autor: 'Marco Aurelio',
-        clave: 'Entra al día blindado en calma, sin exigir que el mundo sea perfecto.'
-    },
-    {
-        cita: 'El hombre que sufre antes de que sea necesario, sufre más de lo necesario.',
-        autor: 'Séneca',
-        clave: 'Vive el presente con lucidez en vez de gastar hoy la angustia de mañana.'
-    },
-    {
-        cita: 'Primero di cómo quieres ser y luego haz lo que tengas que hacer.',
-        autor: 'Epicteto',
-        clave: 'Tu conducta diaria define tu identidad más que cualquier promesa.'
-    },
-    {
-        cita: 'La mejor venganza es no parecerse a quien te hizo daño.',
-        autor: 'Marco Aurelio',
-        clave: 'Conserva tu dignidad y tu rectitud intactas pase lo que pase.'
-    },
-    {
-        cita: 'No tenemos poco tiempo, sino que perdemos mucho.',
-        autor: 'Séneca',
-        clave: 'Cuida en qué entregas tu atención y tu energía cada hora.'
-    },
-    {
-        cita: 'Que cada acción de tu vida sea como si pudieras ser la última.',
-        autor: 'Marco Aurelio',
-        clave: 'Actúa con limpieza, valentía y verdad en lo que haces ahora.'
-    }
-];
+const BANCO_FRASES = (typeof FRASES_PODEROSAS !== 'undefined' && Array.isArray(FRASES_PODEROSAS) && FRASES_PODEROSAS.length > 0)
+    ? FRASES_PODEROSAS
+    : [
+        {
+            cita: 'No es lo que nos ocurre lo que nos perturba, sino lo que decimos acerca de lo que nos ocurre.',
+            autor: 'Epicteto',
+            clave: 'El golpe no viene del evento, sino del juicio que le sumas.'
+        }
+    ];
 
 const FUNDAMENTO_PILARES = {
     'Sabiduría': 'Distinguir con claridad lo que depende de nosotros (juicios, intenciones, respuestas) de lo que no depende de nosotros (clima, opiniones ajenas, resultados externos), siguiendo a Epicteto.',
@@ -655,6 +602,8 @@ function crearEstadoInicial() {
         pilarSeleccionado: null,
         indiceDilema: 0,
         indiceFrase: 0,
+        frasesVistas: [],
+        ultimaFechaFrase: null,
         pilares,
         estadisticas: {
             rachaActual: 0,
@@ -684,9 +633,17 @@ function cargarEstado() {
             };
         });
 
+        const vistasLimpias = Array.isArray(parsed.frasesVistas)
+            ? parsed.frasesVistas
+                .map(n => Number(n))
+                .filter(n => Number.isInteger(n) && n >= 0 && n < BANCO_FRASES.length)
+            : [];
+
         return {
             ...base,
             ...parsed,
+            frasesVistas: Array.from(new Set(vistasLimpias)),
+            ultimaFechaFrase: parsed.ultimaFechaFrase || null,
             pilares: pilaresMerge,
             estadisticas: {
                 ...base.estadisticas,
@@ -703,28 +660,59 @@ function guardarEstado() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 }
 
-function sortearFraseApertura() {
-    if (FRASES_PODEROSAS.length <= 1) {
-        state.indiceFrase = 0;
-        return;
+function elegirSiguienteFraseSinRepetir() {
+    const total = BANCO_FRASES.length;
+    if (total === 0) return 0;
+
+    if (!Array.isArray(state.frasesVistas)) {
+        state.frasesVistas = [];
     }
-    const anterior = typeof state.indiceFrase === 'number' ? state.indiceFrase : -1;
-    let nuevo = Math.floor(Math.random() * FRASES_PODEROSAS.length);
-    if (nuevo === anterior) {
-        nuevo = (nuevo + 1) % FRASES_PODEROSAS.length;
+
+    let disponibles = [];
+    for (let i = 0; i < total; i++) {
+        if (!state.frasesVistas.includes(i)) {
+            disponibles.push(i);
+        }
     }
-    state.indiceFrase = nuevo;
+
+    if (disponibles.length === 0) {
+        state.frasesVistas = [];
+        for (let i = 0; i < total; i++) {
+            disponibles.push(i);
+        }
+    }
+
+    const elegido = disponibles[Math.floor(Math.random() * disponibles.length)];
+    state.frasesVistas.push(elegido);
+    state.indiceFrase = elegido;
+    state.ultimaFechaFrase = obtenerFechaHoyISO();
     guardarEstado();
+    return elegido;
+}
+
+function prepararFraseAlAbrirApp() {
+    const hoy = obtenerFechaHoyISO();
+    const indiceActual = Number(state.indiceFrase);
+    const tieneValida = Number.isInteger(indiceActual) && indiceActual >= 0 && indiceActual < BANCO_FRASES.length;
+
+    if (!tieneValida || state.ultimaFechaFrase !== hoy) {
+        elegirSiguienteFraseSinRepetir();
+    } else if (!state.frasesVistas.includes(indiceActual)) {
+        state.frasesVistas.push(indiceActual);
+        guardarEstado();
+    }
 }
 
 function rotarFraseManual() {
-    sortearFraseApertura();
+    elegirSiguienteFraseSinRepetir();
     renderizarApp();
 }
 
 function renderizarFrasePoderosa() {
-    const idx = Math.abs(Number(state.indiceFrase) || 0) % FRASES_PODEROSAS.length;
-    const item = FRASES_PODEROSAS[idx];
+    const total = BANCO_FRASES.length;
+    const idx = Math.abs(Number(state.indiceFrase) || 0) % total;
+    const item = BANCO_FRASES[idx];
+    const vistasCount = Array.isArray(state.frasesVistas) ? state.frasesVistas.length : 1;
 
     return `
         <section aria-label="Frase Estoica" style="
@@ -738,10 +726,10 @@ function renderizarFrasePoderosa() {
         ">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
                 <span style="font-family:'Montserrat',sans-serif; font-weight:800; font-size:0.75rem; letter-spacing:0.1em; text-transform:uppercase; color:#ffd147;">
-                    Semilla de Razón • ${item.autor}
+                    Semilla de Razón • ${item.autor} (${vistasCount} / ${total} sin repetir)
                 </span>
                 <button class="btn-small" style="margin-left:0; padding:5px 10px; font-size:0.7rem;" onclick="rotarFraseManual()">
-                    Otra frase
+                    Siguiente frase única
                 </button>
             </div>
             <blockquote style="
@@ -895,24 +883,9 @@ function exportarImagenConNombreUsuario(rutaImagen, nombreBaseArchivo, etiquetaS
     img.src = rutaImagen;
 }
 
-/* 10 divisiones alrededor de cada escudo + iluminación de cada porción desbloqueada + descarga con nombre de usuario */
+/* 10 divisiones alrededor de cada escudo + escudo oscuro con porciones sutilmente iluminadas */
 function obtenerPartesIluminadas(datosPilar) {
     return Math.max(1, Math.min(10, Number(datosPilar.nivel) || 1));
-}
-
-function calcularPuntoSector(cx, cy, r, deg) {
-    const rad = ((deg - 90) * Math.PI) / 180;
-    return {
-        x: cx + r * Math.cos(rad),
-        y: cy + r * Math.sin(rad)
-    };
-}
-
-function crearRutaSector(cx, cy, r, startDeg, endDeg) {
-    const p1 = calcularPuntoSector(cx, cy, r, startDeg);
-    const p2 = calcularPuntoSector(cx, cy, r, endDeg);
-    const largeArc = endDeg - startDeg > 180 ? 1 : 0;
-    return `M ${cx} ${cy} L ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} A ${r} ${r} 0 ${largeArc} 1 ${p2.x.toFixed(1)} ${p2.y.toFixed(1)} Z`;
 }
 
 function renderizarDiezDivisiones(partesIluminadas, cx, cy, r) {
@@ -939,34 +912,9 @@ function renderizarDiezDivisiones(partesIluminadas, cx, cy, r) {
     }).join('');
 }
 
-function renderizarPorcionesIluminadasEscudo(pilar, partesIluminadas, imgSrc) {
-    const total = 10;
-    const segDeg = 360 / total;
-    const uid = `${pilar.replace(/[^a-zA-Z0-9]/g, '')}-${partesIluminadas}`;
-
-    const sectores = Array.from({ length: partesIluminadas }, (_, i) => {
-        const startDeg = i * segDeg;
-        const endDeg = (i + 1) * segDeg;
-        return `<path d="${crearRutaSector(42, 42, 46, startDeg, endDeg)}" fill="#ffffff"/>`;
-    }).join('');
-
-    return `
-        <svg viewBox="0 0 84 84" width="84" height="84" xmlns="http://www.w3.org/2000/svg" style="position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:2;">
-            <defs>
-                <clipPath id="clip-escudo-${uid}">
-                    ${sectores}
-                </clipPath>
-            </defs>
-            <image href="${imgSrc}" x="0" y="0" width="84" height="84" preserveAspectRatio="xMidYMid meet" clip-path="url(#clip-escudo-${uid})" style="filter: drop-shadow(0 0 6px rgba(255, 226, 112, 0.95)) brightness(1.18) saturate(1.15);"/>
-            <g clip-path="url(#clip-escudo-${uid})" opacity="0.28">
-                ${Array.from({ length: partesIluminadas }, (_, i) => {
-                    const startDeg = i * segDeg;
-                    const endDeg = (i + 1) * segDeg;
-                    return `<path d="${crearRutaSector(42, 42, 46, startDeg, endDeg)}" fill="#ffd147"/>`;
-                }).join('')}
-            </g>
-        </svg>
-    `;
+function obtenerClipConicPorciones(partesIluminadas) {
+    const angulo = Math.min(360, Math.max(36, partesIluminadas * 36));
+    return `conic-gradient(from 0deg, #000 0deg ${angulo}deg, transparent ${angulo}deg 360deg)`;
 }
 
 function descargarEscudoPilar(event, pilar) {
@@ -1006,25 +954,20 @@ function renderizarEscudoPilar(pilar, datosPilar, permitirDescarga = true) {
     const desbloqueadoCompleto = partes >= 10;
     const imgSrc = ARCHIVOS_ESCUDOS[pilar] || '';
     const nombreUsuario = (state.usuario || 'Filósofo').trim();
+    const mascaraPorcion = obtenerClipConicPorciones(partes);
 
     return `
         <div style="display:flex; flex-direction:column; align-items:center; margin: 10px 0;" onclick="${permitirDescarga && desbloqueadoCompleto ? 'event.stopPropagation()' : ''}">
             <div style="position:relative; width:136px; height:136px; display:flex; align-items:center; justify-content:center;">
-                <svg viewBox="0 0 136 136" width="136" height="136" xmlns="http://www.w3.org/2000/svg" aria-label="${partes} de 10 partes iluminadas en ${pilar}" style="position:absolute; inset:0; width:100%; height:100%; pointer-events:none;">
-                    <circle cx="68" cy="68" r="52" fill="#0d1118" stroke="rgba(212,155,26,0.2)" stroke-width="1.5"/>
+                <svg viewBox="0 0 136 136" width="136" height="136" xmlns="http://www.w3.org/2000/svg" aria-label="Escudo de ${pilar}" style="position:absolute; inset:0; width:100%; height:100%; pointer-events:none;">
+                    <circle cx="68" cy="68" r="52" fill="#0d1118" stroke="rgba(212,155,26,0.22)" stroke-width="1.5"/>
                     ${renderizarDiezDivisiones(partes, 68, 68, 59)}
                 </svg>
-                <div style="position:relative; z-index:2; width:84px; height:84px; display:flex; align-items:center; justify-content:center; border-radius:50%; overflow:hidden;">
-                    <img src="${imgSrc}" alt="Escudo de ${pilar}" style="position:relative; z-index:1; width:100%; height:100%; object-fit:contain; opacity:0.22; filter:grayscale(85%) brightness(0.55); transition:all 0.3s ease;" onerror="this.style.display='none'; this.nextElementSibling.nextElementSibling.style.display='flex';">
-                    ${renderizarPorcionesIluminadasEscudo(pilar, partes, imgSrc)}
-                    <div style="display:none; position:relative; z-index:3; width:100%; height:100%; align-items:center; justify-content:center; font-family:'Montserrat',sans-serif; font-size:0.65rem; color:#94a3b8; text-align:center; padding:4px;">
-                        ${imgSrc}
-                    </div>
+                <div style="position:relative; z-index:2; width:86px; height:86px; display:flex; align-items:center; justify-content:center; border-radius:50%; overflow:hidden;">
+                    <img src="${imgSrc}" alt="" aria-hidden="true" style="position:absolute; inset:0; width:100%; height:100%; object-fit:contain; opacity:0.34; filter:brightness(0.62) contrast(1.05);" onerror="this.style.display='none';">
+                    <img src="${imgSrc}" alt="" aria-hidden="true" style="position:absolute; inset:0; width:100%; height:100%; object-fit:contain; opacity:0.78; filter:brightness(1.12) saturate(1.12) drop-shadow(0 0 5px rgba(255, 214, 90, 0.45)); -webkit-mask-image:${mascaraPorcion}; mask-image:${mascaraPorcion};" onerror="this.style.display='none';">
                 </div>
             </div>
-            <span style="font-family:'Montserrat',sans-serif; font-size:0.74rem; font-weight:800; color:#ffe47a; letter-spacing:0.05em; margin-top:4px;">
-                ${partes} / 10 PARTES ILUMINADAS
-            </span>
             ${permitirDescarga && desbloqueadoCompleto ? `
                 <button type="button" class="btn-small" style="margin-left:0; margin-top:8px; padding:6px 12px; font-size:0.7rem;" onclick="descargarEscudoPilar(event, '${pilar}')">
                     ⬇ Descargar para ${nombreUsuario}
@@ -1205,7 +1148,7 @@ function importarProgreso(event) {
             if (imported && imported.pilares && imported.estadisticas) {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(imported));
                 state = cargarEstado();
-                sortearFraseApertura();
+                prepararFraseAlAbrirApp();
                 renderizarApp();
                 alert('Respaldo restaurado correctamente.');
             } else {
@@ -1432,10 +1375,7 @@ function renderizarInsignias() {
         return `
             <div class="badge-card" style="opacity:1; padding:clamp(14px, 2vw, 22px); border-color:${desbloqueada ? '#ffd147' : 'var(--panel-border)'};">
                 <div class="badge-svg-wrapper" style="position:relative; width:clamp(120px, 28vw, 172px); height:clamp(120px, 28vw, 172px); margin:0 auto 14px auto; display:flex; align-items:center; justify-content:center;">
-                    <img src="${imgSrc}" alt="${ins.nombre}" style="width:100%; height:100%; object-fit:contain; ${estiloImg}" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
-                    <span style="display:none; font-family:'Montserrat',sans-serif; font-size:0.7rem; color:#94a3b8; text-align:center; word-break:break-all;">
-                        ${imgSrc}
-                    </span>
+                    <img src="${imgSrc}" alt="${ins.nombre}" style="width:100%; height:100%; object-fit:contain; ${estiloImg}" onerror="this.style.display='none';">
                 </div>
                 <div style="font-family:'Montserrat',sans-serif; font-weight:800; font-size:clamp(0.88rem, 1.3vw, 1rem); color:${desbloqueada ? '#ffe47a' : 'var(--text-muted)'}; margin-bottom:6px;">
                     ${ins.nombre}
@@ -1478,6 +1418,6 @@ function renderizarApp() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    sortearFraseApertura();
+    prepararFraseAlAbrirApp();
     renderizarApp();
 });
