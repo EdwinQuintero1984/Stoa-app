@@ -17,6 +17,24 @@ const NOMBRES_DESCARGA_ESCUDOS = {
     'Templanza': 'escudo-templanza'
 };
 
+const ARCHIVOS_INSIGNIAS = {
+    primer_paso: 'insignias/primer paso en el portico.png',
+    racha_3: 'insignias/Llama Constante.png',
+    portico_1: 'insignias/Aprobado en el Pórtico.png',
+    diez_ejercicios: 'insignias/Artesano de la Práctica.png',
+    equilibrio_4: 'insignias/Cuatro Virtudes.png',
+    sabio_camino: 'insignias/Camino del Sabio.png'
+};
+
+const NOMBRES_DESCARGA_INSIGNIAS = {
+    primer_paso: 'insignia-primer-paso',
+    racha_3: 'insignia-llama-constante',
+    portico_1: 'insignia-aprobado-portico',
+    diez_ejercicios: 'insignia-artesano-practica',
+    equilibrio_4: 'insignia-cuatro-virtudes',
+    sabio_camino: 'insignia-camino-sabio'
+};
+
 const RANGOS_NIVEL = [
     'Ciudadano de Atenas',
     'Discípulo del Pórtico',
@@ -799,6 +817,84 @@ function mostrarCelebracion(mensaje) {
     }, 1200);
 }
 
+function sanitizarNombreArchivoUsuario(nombre) {
+    return (nombre || 'Filósofo')
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || 'filosofo';
+}
+
+function exportarImagenConNombreUsuario(rutaImagen, nombreBaseArchivo, etiquetaSuperior, nombreUsuario) {
+    const slugUsuario = sanitizarNombreArchivoUsuario(nombreUsuario);
+    const nombreFinal = `${nombreBaseArchivo}-${slugUsuario}.png`;
+
+    if (!rutaImagen) return;
+
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = function () {
+        const size = 600;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+
+        const grad = ctx.createRadialGradient(size / 2, size / 2, 40, size / 2, size / 2, size / 2);
+        grad.addColorStop(0, '#1c2230');
+        grad.addColorStop(1, '#0b0e14');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, size, size);
+
+        ctx.strokeStyle = 'rgba(255, 209, 71, 0.55)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(size / 2, size / 2, size / 2 - 14, 0, Math.PI * 2);
+        ctx.stroke();
+
+        const imgBox = 340;
+        const imgX = (size - imgBox) / 2;
+        const imgY = 95;
+        const scale = Math.min(imgBox / (img.width || imgBox), imgBox / (img.height || imgBox));
+        const drawW = (img.width || imgBox) * scale;
+        const drawH = (img.height || imgBox) * scale;
+        const drawX = imgX + (imgBox - drawW) / 2;
+        const drawY = imgY + (imgBox - drawH) / 2;
+
+        ctx.shadowColor = 'rgba(255, 214, 90, 0.55)';
+        ctx.shadowBlur = 20;
+        ctx.drawImage(img, drawX, drawY, drawW, drawH);
+        ctx.shadowBlur = 0;
+
+        ctx.fillStyle = '#ffd147';
+        ctx.font = '800 22px Montserrat, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(etiquetaSuperior, size / 2, 475);
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '700 30px Montserrat, sans-serif';
+        ctx.fillText((nombreUsuario || 'Filósofo').trim().toUpperCase(), size / 2, 518);
+
+        const link = document.createElement('a');
+        link.href = canvas.toDataURL('image/png');
+        link.download = nombreFinal;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+    };
+    img.onerror = function () {
+        const link = document.createElement('a');
+        link.href = rutaImagen;
+        link.download = nombreFinal;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+    };
+    img.src = rutaImagen;
+}
+
 /* 10 divisiones alrededor de cada escudo + iluminación de cada porción desbloqueada + descarga con nombre de usuario */
 function obtenerPartesIluminadas(datosPilar) {
     return Math.max(1, Math.min(10, Number(datosPilar.nivel) || 1));
@@ -878,75 +974,31 @@ function descargarEscudoPilar(event, pilar) {
     const ruta = ARCHIVOS_ESCUDOS[pilar];
     const baseNombre = NOMBRES_DESCARGA_ESCUDOS[pilar] || 'escudo-stoa';
     const nombreUsuario = (state.usuario || 'Filósofo').trim();
-    const slugUsuario = nombreUsuario
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '') || 'filosofo';
 
-    if (!ruta) return;
+    exportImagenConNombreUsuario(
+        ruta,
+        baseNombre,
+        `PILAR DE ${pilar.toUpperCase()} • LV 10`,
+        nombreUsuario
+    );
+}
 
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = function () {
-        const size = 600;
-        const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext('2d');
+function descargarInsignia(event, idInsignia) {
+    if (event) event.stopPropagation();
+    const ins = INSIGNIAS.find(item => item.id === idInsignia);
+    if (!ins) return;
+    if (!ins.check(state.estadisticas, state.pilares)) return;
 
-        const grad = ctx.createRadialGradient(size / 2, size / 2, 40, size / 2, size / 2, size / 2);
-        grad.addColorStop(0, '#1c2230');
-        grad.addColorStop(1, '#0b0e14');
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, size, size);
+    const ruta = ARCHIVOS_INSIGNIAS[idInsignia] || `insignias/${idInsignia}.png`;
+    const baseNombre = NOMBRES_DESCARGA_INSIGNIAS[idInsignia] || `insignia-${idInsignia.replace(/_/g, '-')}`;
+    const nombreUsuario = (state.usuario || 'Filósofo').trim();
 
-        ctx.strokeStyle = 'rgba(255, 209, 71, 0.55)';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.arc(size / 2, size / 2, size / 2 - 14, 0, Math.PI * 2);
-        ctx.stroke();
-
-        const imgBox = 340;
-        const imgX = (size - imgBox) / 2;
-        const imgY = 95;
-        const scale = Math.min(imgBox / (img.width || imgBox), imgBox / (img.height || imgBox));
-        const drawW = (img.width || imgBox) * scale;
-        const drawH = (img.height || imgBox) * scale;
-        const drawX = imgX + (imgBox - drawW) / 2;
-        const drawY = imgY + (imgBox - drawH) / 2;
-
-        ctx.shadowColor = 'rgba(255, 214, 90, 0.55)';
-        ctx.shadowBlur = 20;
-        ctx.drawImage(img, drawX, drawY, drawW, drawH);
-        ctx.shadowBlur = 0;
-
-        ctx.fillStyle = '#ffd147';
-        ctx.font = '800 22px Montserrat, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(`PILAR DE ${pilar.toUpperCase()} • LV 10`, size / 2, 475);
-
-        ctx.fillStyle = '#f8fafc';
-        ctx.font = '700 30px Montserrat, sans-serif';
-        ctx.fillText(nombreUsuario.toUpperCase(), size / 2, 518);
-
-        const link = document.createElement('a');
-        link.href = canvas.toDataURL('image/png');
-        link.download = `${baseNombre}-${slugUsuario}.png`;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-    };
-    img.onerror = function () {
-        const link = document.createElement('a');
-        link.href = ruta;
-        link.download = `${baseNombre}-${slugUsuario}.png`;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-    };
-    img.src = ruta;
+    exportImagenConNombreUsuario(
+        ruta,
+        baseNombre,
+        `INSIGNIA • ${ins.nombre.toUpperCase()}`,
+        nombreUsuario
+    );
 }
 
 function renderizarEscudoPilar(pilar, datosPilar, permitirDescarga = true) {
@@ -1368,32 +1420,44 @@ function renderizarDiario() {
 
 function renderizarInsignias() {
     const est = state.estadisticas;
+    const nombreUsuario = (state.usuario || 'Filósofo').trim();
+
     const cards = INSIGNIAS.map(ins => {
         const desbloqueada = ins.check(est, state.pilares);
+        const imgSrc = ARCHIVOS_INSIGNIAS[ins.id] || `insignias/${ins.id}.png`;
+        const estiloImg = desbloqueada
+            ? 'opacity:1; filter:drop-shadow(0 0 18px rgba(255, 214, 90, 0.92)) brightness(1.1); transition:all 0.3s ease;'
+            : 'opacity:0.32; filter:grayscale(85%) brightness(0.6); transition:all 0.3s ease;';
+
         return `
-            <div class="badge-card" style="opacity:${desbloqueada ? '1' : '0.55'}; border-color:${desbloqueada ? '#ffd147' : 'var(--panel-border)'};">
-                <div class="badge-svg-wrapper">
-                    <svg viewBox="0 0 64 64" width="60" height="60" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <polygon points="32,4 56,18 56,46 32,60 8,46 8,18" fill="#161a22" stroke="${desbloqueada ? '#ffd147' : '#64748b'}" stroke-width="2.5"/>
-                        <circle cx="32" cy="32" r="11" stroke="${desbloqueada ? '#fff3b0' : '#64748b'}" stroke-width="2"/>
-                    </svg>
+            <div class="badge-card" style="opacity:1; padding:clamp(14px, 2vw, 22px); border-color:${desbloqueada ? '#ffd147' : 'var(--panel-border)'};">
+                <div class="badge-svg-wrapper" style="position:relative; width:clamp(120px, 28vw, 172px); height:clamp(120px, 28vw, 172px); margin:0 auto 14px auto; display:flex; align-items:center; justify-content:center;">
+                    <img src="${imgSrc}" alt="${ins.nombre}" style="width:100%; height:100%; object-fit:contain; ${estiloImg}" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                    <span style="display:none; font-family:'Montserrat',sans-serif; font-size:0.7rem; color:#94a3b8; text-align:center; word-break:break-all;">
+                        ${imgSrc}
+                    </span>
                 </div>
-                <div style="font-family:'Montserrat',sans-serif; font-weight:800; font-size:0.85rem; color:${desbloqueada ? '#ffe47a' : 'var(--text-muted)'}; margin-bottom:6px;">
+                <div style="font-family:'Montserrat',sans-serif; font-weight:800; font-size:clamp(0.88rem, 1.3vw, 1rem); color:${desbloqueada ? '#ffe47a' : 'var(--text-muted)'}; margin-bottom:6px;">
                     ${ins.nombre}
                 </div>
-                <div style="font-size:0.98rem; color:var(--text-muted); line-height:1.3;">
+                <div style="font-size:clamp(0.98rem, 1.25vw, 1.08rem); color:var(--text-muted); line-height:1.35;">
                     ${ins.desc}
                 </div>
-                <div style="margin-top:8px; font-size:0.8rem; color:${desbloqueada ? '#ffd147' : '#94a3b8'};">
+                <div style="margin-top:8px; font-size:0.84rem; color:${desbloqueada ? '#ffd147' : '#94a3b8'};">
                     ${desbloqueada ? '★ Desbloqueada' : 'Bloqueada'}
                 </div>
+                ${desbloqueada ? `
+                    <button type="button" class="btn-small" style="margin-left:0; margin-top:12px; padding:7px 14px; font-size:0.74rem;" onclick="descargarInsignia(event, '${ins.id}')">
+                        ⬇ Descargar para ${nombreUsuario}
+                    </button>
+                ` : ''}
             </div>
         `;
     }).join('');
 
     return `
         ${renderizarBarraEstadisticas()}
-        <div class="badge-container">
+        <div class="badge-container" style="grid-template-columns: repeat(auto-fit, minmax(clamp(220px, 42vw, 280px), 1fr)); gap: clamp(16px, 2.5vw, 26px);">
             ${cards}
         </div>
     `;
