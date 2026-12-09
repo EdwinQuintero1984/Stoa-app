@@ -221,45 +221,75 @@ main#app-content {
     width: 100%;
 }
 
-@keyframes flotarStoa {
+@keyframes flotarLibreStoa {
     0%, 100% {
         transform: translateY(0px);
     }
     50% {
-        transform: translateY(-7px);
+        transform: translateY(-10px);
     }
 }
 
-.stoa-guide-figure {
-    width: clamp(118px, 22vw, 156px);
+.philosopher-avatar-container.philosopher-free-guide {
+    position: relative;
+    overflow: visible;
+    padding-left: clamp(195px, 28vw, 270px);
+    min-height: clamp(190px, 28vw, 245px);
+    display: flex;
+    align-items: center;
+}
+
+.philosopher-avatar-container.philosopher-free-guide .stoa-guide-figure {
+    position: absolute;
+    left: clamp(8px, 2vw, 24px);
+    top: 50%;
+    transform: translateY(-50%);
+    width: clamp(165px, 25vw, 235px);
     height: auto;
-    min-height: clamp(128px, 24vw, 168px);
+    min-height: 0;
     background: transparent;
     border: none;
     border-radius: 0;
     box-shadow: none;
     overflow: visible;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
+    pointer-events: none;
+    z-index: 2;
 }
 
-.stoa-guide-figure img {
+.philosopher-avatar-container.philosopher-free-guide .stoa-guide-figure img {
     width: 100%;
     height: auto;
-    max-height: 175px;
+    max-height: clamp(200px, 32vw, 270px);
     object-fit: contain;
     background: transparent;
     border: none;
     border-radius: 0;
-    filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.75)) drop-shadow(0 0 12px rgba(255, 209, 71, 0.22));
-    animation: flotarStoa 3.4s ease-in-out infinite;
+    filter: drop-shadow(0 14px 20px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 14px rgba(255, 209, 71, 0.25));
+    animation: flotarLibreStoa 3.2s ease-in-out infinite;
     will-change: transform;
 }
 
+@media (max-width: 600px) {
+    .philosopher-avatar-container.philosopher-free-guide {
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        padding: 18px 14px 16px;
+        min-height: auto;
+    }
+
+    .philosopher-avatar-container.philosopher-free-guide .stoa-guide-figure {
+        position: relative;
+        left: auto;
+        top: auto;
+        transform: none;
+        width: clamp(175px, 50vw, 225px);
+        margin-bottom: 10px;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
-    .stoa-guide-figure img {
+    .philosopher-avatar-container.philosopher-free-guide .stoa-guide-figure img {
         animation: none;
     }
 }
