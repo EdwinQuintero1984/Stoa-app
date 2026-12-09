@@ -3,46 +3,38 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>STOA - Aplicación Estoica</title>
-    <!-- Fuentes con peso grueso para volumen 3D metálico -->
-    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Montserrat:wght@800;900&display=swap" rel="stylesheet">
-    <!-- Estilos de la aplicación -->
+    <title>STOA — Camino Estoico</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Montserrat:wght@600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-
-    <div class="app-container">
-        <!-- Cabecera Imperial -->
-        <header class="stoa-header">
-            <h1 class="stoa-title" data-text="STOA">STOA</h1>
-            <p class="stoa-subtitle">"El arte de gobernar el alma a través de la razón"</p>
-            
-            <div class="user-profile-bar">
-                <div id="equipped-avatar-box" class="avatar-mini" title="Avatar Activo">
-                    <svg viewBox="0 0 64 64" fill="none" stroke="var(--gold-primary)" stroke-width="2"><circle cx="32" cy="32" r="28"/></svg>
-                </div>
-                <div style="text-align: right;">
-                    <div id="display-user" style="font-family: 'Cinzel', serif; color: var(--gold-light); font-weight: 700;">Filósofo</div>
-                    <div id="display-rank" style="font-size: 0.8rem; color: var(--text-muted);">Nivel 1: Ciudadano de Atenas</div>
-                </div>
-                <button class="btn-small" onclick="cambiarUsuario()">Cambiar Perfil</button>
+    <header>
+        <div class="header-top">
+            <div class="brand-area">
+                <h1 class="main-title">STOA</h1>
+                <p class="subtitle">Camino Estoico</p>
             </div>
-        </header>
-
-        <!-- Navegación Principal -->
-        <nav class="stoa-nav">
-            <button id="nav-pilares" class="nav-btn active" onclick="cambiarVista('pilares')">Pilares Estoicos</button>
-            <button id="nav-diario" class="nav-btn" onclick="cambiarVista('diario')">Bitácora de Séneca</button>
-            <button id="nav-insignias" class="nav-btn" onclick="cambiarVista('insignias')">Panteón de Insignias</button>
+            <div class="user-profile">
+                <div class="equipped-avatar-box" id="equipped-avatar-box" title="Guía Estoico STOA"></div>
+                <div class="user-meta">
+                    <span class="user-name" id="display-user">Filósofo</span>
+                    <span class="user-rank" id="display-rank">Nivel 1: Ciudadano de Atenas</span>
+                </div>
+                <button type="button" class="btn-small" onclick="cambiarUsuario()">Editar Perfil</button>
+            </div>
+        </div>
+        <nav class="nav-bar" aria-label="Navegación principal">
+            <button type="button" id="nav-pilares" class="nav-btn active" onclick="cambiarVista('pilares')">Pilares</button>
+            <button type="button" id="nav-diario" class="nav-btn" onclick="cambiarVista('diario')">Bitácora de Séneca</button>
+            <button type="button" id="nav-insignias" class="nav-btn" onclick="cambiarVista('insignias')">Insignias</button>
         </nav>
+    </header>
 
-        <!-- Contenedor Dinámico Principal -->
-        <main id="app-content">
-            <!-- El contenido se inyecta dinámicamente -->
-        </main>
-    </div>
+    <main id="app-content"></main>
 
-    <!-- Archivo de Lógica -->
+    <script src="frases-estoicas.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

@@ -1,4 +1,6 @@
 const STORAGE_KEY = 'stoa_app_estado_v2';
+const BACKUP_MIGRACION_KEY = 'stoa_app_backup_pre_migracion';
+const SCHEMA_VERSION_ACTUAL = 2;
 const IMAGEN_GUIA_STOA = 'stoa-guia.png';
 
 const PILARES = ['Sabiduría', 'Coraje', 'Justicia', 'Templanza'];
@@ -597,6 +599,7 @@ function crearEstadoInicial() {
     });
 
     return {
+        schemaVersion: SCHEMA_VERSION_ACTUAL,
         usuario: 'Filósofo',
         vistaActual: 'pilares',
         pilarSeleccionado: null,
@@ -616,41 +619,84 @@ function crearEstadoInicial() {
     };
 }
 
+function migrarEstado(parsed) {
+    const datos = { ...parsed };
+    const versionOrigen = Number(datos.schemaVersion) || 1;
+
+    if (versionOrigen < 2) {
+        if (!Array.isArray(datos.frasesVistas)) {
+            datos.frasesVistas = [];
+        }
+        if (!datos.ultimaFechaFrase) {
+            datos.ultimaFechaFrase = null;
+        }
+        datos.schemaVersion = 2;
+    }
+
+    return datos;
+}
+
 let state = cargarEstado();
 
 function cargarEstado() {
     try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return crearEstadoInicial();
-        const parsed = JSON.parse(raw);
+        const rawActual = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('stoa_app_estado_v1');
+        if (!rawActual) return crearEstadoInicial();
+
+        const parsed = JSON.parse(rawActual);
+        if (!parsed || typeof parsed !== 'object') {
+            return crearEstadoInicial();
+        }
+
+        const versionDetectada = Number(parsed.schemaVersion) || 1;
+        if (versionDetectada < SCHEMA_VERSION_ACTUAL) {
+            localStorage.setItem(BACKUP_MIGRACION_KEY, rawActual);
+        }
+
+        const migrado = migrarEstado(parsed);
         const base = crearEstadoInicial();
 
         const pilaresMerge = {};
         PILARES.forEach(p => {
+            const origenPilar = (migrado.pilares && migrado.pilares[p]) ? migrado.pilares[p] : {};
             pilaresMerge[p] = {
-                ...base.pilares[p],
-                ...(parsed.pilares && parsed.pilares[p] ? parsed.pilares[p] : {})
+                nivel: Math.max(1, Math.min(10, Number(origenPilar.nivel) || 1)),
+                xp: Math.max(0, Number(origenPilar.xp) || 0),
+                xpNecesario: Math.max(100, Number(origenPilar.xpNecesario) || 100),
+                tareasCompletadasNivel: Array.isArray(origenPilar.tareasCompletadasNivel)
+                    ? origenPilar.tareasCompletadasNivel
+                    : []
             };
         });
 
-        const vistasLimpias = Array.isArray(parsed.frasesVistas)
-            ? parsed.frasesVistas
+        const vistasLimpias = Array.isArray(migrado.frasesVistas)
+            ? migrado.frasesVistas
                 .map(n => Number(n))
                 .filter(n => Number.isInteger(n) && n >= 0 && n < BANCO_FRASES.length)
             : [];
 
-        return {
+        const estadoFinal = {
             ...base,
-            ...parsed,
+            ...migrado,
+            schemaVersion: SCHEMA_VERSION_ACTUAL,
+            usuario: typeof migrado.usuario === 'string' && migrado.usuario.trim()
+                ? migrado.usuario.trim()
+                : base.usuario,
             frasesVistas: Array.from(new Set(vistasLimpias)),
-            ultimaFechaFrase: parsed.ultimaFechaFrase || null,
+            ultimaFechaFrase: migrado.ultimaFechaFrase || null,
             pilares: pilaresMerge,
             estadisticas: {
                 ...base.estadisticas,
-                ...(parsed.estadisticas || {})
+                ...(migrado.estadisticas || {})
             },
-            diario: Array.isArray(parsed.diario) ? parsed.diario : []
+            diario: Array.isArray(migrado.diario) ? migrado.diario : []
         };
+
+        if (versionDetectada < SCHEMA_VERSION_ACTUAL) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(estadoFinal));
+        }
+
+        return estadoFinal;
     } catch (e) {
         return crearEstadoInicial();
     }
@@ -712,7 +758,6 @@ function renderizarFrasePoderosa() {
     const total = BANCO_FRASES.length;
     const idx = Math.abs(Number(state.indiceFrase) || 0) % total;
     const item = BANCO_FRASES[idx];
-    const vistasCount = Array.isArray(state.frasesVistas) ? state.frasesVistas.length : 1;
 
     return `
         <section aria-label="Frase Estoica" style="
@@ -726,9 +771,9 @@ function renderizarFrasePoderosa() {
         ">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
                 <span style="font-family:'Montserrat',sans-serif; font-weight:800; font-size:0.75rem; letter-spacing:0.1em; text-transform:uppercase; color:#ffd147;">
-                    Semilla de Razón • ${item.autor} (${vistasCount} / ${total} sin repetir)
+                    Semilla de Razón • ${item.autor}
                 </span>
-                <button class="btn-small" style="margin-left:0; padding:5px 10px; font-size:0.7rem;" onclick="rotarFraseManual()">
+                <button type="button" class="btn-small" style="margin-left:0; padding:5px 10px; font-size:0.7rem;" onclick="rotarFraseManual()">
                     Siguiente frase única
                 </button>
             </div>
@@ -883,7 +928,6 @@ function exportarImagenConNombreUsuario(rutaImagen, nombreBaseArchivo, etiquetaS
     img.src = rutaImagen;
 }
 
-/* 10 divisiones alrededor de cada escudo + escudo oscuro con porciones sutilmente iluminadas */
 function obtenerPartesIluminadas(datosPilar) {
     return Math.max(1, Math.min(10, Number(datosPilar.nivel) || 1));
 }
@@ -955,6 +999,7 @@ function renderizarEscudoPilar(pilar, datosPilar, permitirDescarga = true) {
     const imgSrc = ARCHIVOS_ESCUDOS[pilar] || '';
     const nombreUsuario = (state.usuario || 'Filósofo').trim();
     const mascaraPorcion = obtenerClipConicPorciones(partes);
+    const escalaUniforme = 'transform: scale(1.14); transform-origin: center center;';
 
     return `
         <div style="display:flex; flex-direction:column; align-items:center; margin: 10px 0;" onclick="${permitirDescarga && desbloqueadoCompleto ? 'event.stopPropagation()' : ''}">
@@ -963,9 +1008,9 @@ function renderizarEscudoPilar(pilar, datosPilar, permitirDescarga = true) {
                     <circle cx="68" cy="68" r="52" fill="#0d1118" stroke="rgba(212,155,26,0.22)" stroke-width="1.5"/>
                     ${renderizarDiezDivisiones(partes, 68, 68, 59)}
                 </svg>
-                <div style="position:relative; z-index:2; width:86px; height:86px; display:flex; align-items:center; justify-content:center; border-radius:50%; overflow:hidden;">
-                    <img src="${imgSrc}" alt="" aria-hidden="true" style="position:absolute; inset:0; width:100%; height:100%; object-fit:contain; opacity:0.34; filter:brightness(0.62) contrast(1.05);" onerror="this.style.display='none';">
-                    <img src="${imgSrc}" alt="" aria-hidden="true" style="position:absolute; inset:0; width:100%; height:100%; object-fit:contain; opacity:0.78; filter:brightness(1.12) saturate(1.12) drop-shadow(0 0 5px rgba(255, 214, 90, 0.45)); -webkit-mask-image:${mascaraPorcion}; mask-image:${mascaraPorcion};" onerror="this.style.display='none';">
+                <div style="position:relative; z-index:2; width:94px; height:94px; display:flex; align-items:center; justify-content:center; border-radius:50%; overflow:hidden;">
+                    <img src="${imgSrc}" alt="" aria-hidden="true" style="position:absolute; inset:0; width:100%; height:100%; object-fit:contain; ${escalaUniforme} opacity:0.34; filter:brightness(0.62) contrast(1.05);" onerror="this.style.display='none';">
+                    <img src="${imgSrc}" alt="" aria-hidden="true" style="position:absolute; inset:0; width:100%; height:100%; object-fit:contain; ${escalaUniforme} opacity:0.78; filter:brightness(1.12) saturate(1.12) drop-shadow(0 0 5px rgba(255, 214, 90, 0.45)); -webkit-mask-image:${mascaraPorcion}; mask-image:${mascaraPorcion};" onerror="this.style.display='none';">
                 </div>
             </div>
             ${permitirDescarga && desbloqueadoCompleto ? `
@@ -1222,7 +1267,7 @@ function renderizarDetallePilar(pilar) {
         ${renderizarBarraEstadisticas()}
 
         <div style="margin-bottom: 18px;">
-            <button class="btn-small" style="margin-left:0;" onclick="volverAPilares()">← Volver a los Pilares</button>
+            <button type="button" class="btn-small" style="margin-left:0;" onclick="volverAPilares()">← Volver a los Pilares</button>
         </div>
 
         <div class="portico-card" style="max-width: 100%; margin-bottom: 24px;">
@@ -1260,7 +1305,7 @@ function renderizarDetallePilar(pilar) {
                 <div style="font-size:1rem; color:#ffe47a;"><strong>Pregunta para tu reflexión:</strong> ${tarea.reflexion}</div>
             </div>
 
-            <button class="btn-small" style="margin-left:0; padding:11px 20px;" onclick="completarTareaPilar('${pilar}')">
+            <button type="button" class="btn-small" style="margin-left:0; padding:11px 20px;" onclick="completarTareaPilar('${pilar}')">
                 ${yaCompletada ? '✓ Reto Completado (Repetir para +25 XP)' : 'Marcar Reto como Realizado (+60 XP)'}
             </button>
         </div>
@@ -1270,7 +1315,7 @@ function renderizarDetallePilar(pilar) {
             <p style="font-size:1.1rem; line-height:1.45;"><strong>Escenario:</strong> ${dilema.escenario}</p>
             <p style="font-size:1.1rem; color:#ffe47a;"><strong>${dilema.pregunta}</strong></p>
             ${dilema.opciones.map((op, i) => `
-                <button class="dilema-option" onclick="responderDilema(${i})">${op.texto}</button>
+                <button type="button" class="dilema-option" onclick="responderDilema(${i})">${op.texto}</button>
             `).join('')}
         </div>
     `;
@@ -1310,7 +1355,7 @@ function renderizarPilares() {
             ${cardsHtml}
         </div>
         <div class="backup-bar">
-            <button class="btn-small" onclick="exportarProgreso()">Exportar Respaldo</button>
+            <button type="button" class="btn-small" onclick="exportarProgreso()">Exportar Respaldo</button>
             <label class="btn-small" style="cursor:pointer;">
                 Importar Respaldo
                 <input type="file" accept=".json" style="display:none;" onchange="importarProgreso(event)">
