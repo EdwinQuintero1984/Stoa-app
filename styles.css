@@ -176,6 +176,7 @@ main#app-content {
 .gold-gradient-text {
     background: linear-gradient(90deg, #ffd147 0%, #ffe47a 55%, #d49b1a 100%);
     -webkit-background-clip: text;
+    background-clip: text;
     -webkit-text-fill-color: transparent;
     font-family: 'Montserrat', sans-serif;
     font-weight: 800;
@@ -220,20 +221,47 @@ main#app-content {
     width: 100%;
 }
 
+@keyframes flotarStoa {
+    0%, 100% {
+        transform: translateY(0px);
+    }
+    50% {
+        transform: translateY(-7px);
+    }
+}
+
 .stoa-guide-figure {
-    width: 84px;
-    height: 84px;
-    border-radius: 8px;
-    overflow: hidden;
-    border: 1px solid var(--panel-border);
-    background: #0b0e14;
+    width: clamp(118px, 22vw, 156px);
+    height: auto;
+    min-height: clamp(128px, 24vw, 168px);
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    overflow: visible;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     flex-shrink: 0;
 }
 
 .stoa-guide-figure img {
     width: 100%;
-    height: 100%;
-    object-fit: cover;
+    height: auto;
+    max-height: 175px;
+    object-fit: contain;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.75)) drop-shadow(0 0 12px rgba(255, 209, 71, 0.22));
+    animation: flotarStoa 3.4s ease-in-out infinite;
+    will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .stoa-guide-figure img {
+        animation: none;
+    }
 }
 
 .philosopher-info {
